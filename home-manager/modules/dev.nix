@@ -153,7 +153,5 @@ in
   home.file.".cargo/config.toml".text = ''
     [build]
     rustc-wrapper = "${pkgs.kache}/bin/kache"
-    [cache]
-    local_max_size = "20GiB"
   '';
 }

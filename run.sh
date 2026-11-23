@@ -117,6 +117,16 @@ install() { ## Install NixOS for the first time
 	sudo nixos-install --impure --root /mnt/ --flake .#"$(hostname)"
 }
 
+rustup-repair() { ## Reinstall rustup toolchains that a Nix GC broke
+	local t
+	for t in $(rustup toolchain list | cut -d' ' -f1); do
+		if ! rustup run "$t" rustc --version >/dev/null 2>&1; then
+			rustup toolchain uninstall "$t"
+			rustup toolchain install "$t" --component rust-analyzer,rust-src
+		fi
+	done
+}
+
 clean() { ## Clean old generations
 	# home manager
 	nix-collect-garbage -d
@@ -124,6 +134,10 @@ clean() { ## Clean old generations
 	sudo nix-env -p /nix/var/nix/profiles/system --list-generations
 	sudo nix-collect-garbage -d
 	sudo nix-env -p /nix/var/nix/profiles/system --list-generations
+
+	# Nix GC removes the glibc that older rustup toolchain binaries use.
+	rustup-repair
+
 	# remove old entries from boot loader
 	sudo /run/current-system/bin/switch-to-configuration boot
 	# optimise store, soon nix.autoOptimise?

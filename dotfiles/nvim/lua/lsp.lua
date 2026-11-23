@@ -167,6 +167,21 @@ vim.lsp.enable('lua_ls')
 -- },
 -- }
 
+-- rustup install rust-analyzer for the active toolchain (rust-toolchain.toml)
+-- rustup finds the toolchain from cwd, so both commands run in the crate root.
+-- rustaceanvim calls cmd() for auto_attach, so rustup runs in the returned function only.
+vim.g.rustaceanvim = {
+  server = {
+    cmd = function()
+      return function(dispatchers, config)
+        local opts = { cwd = config.root_dir }
+        vim.system({ 'rustup', 'component', 'add', 'rust-analyzer', 'rust-src' }, opts):wait()
+        return vim.lsp.rpc.start({ 'rust-analyzer' }, dispatchers, opts)
+      end
+    end,
+  },
+}
+
 -- ui notifications and lsp progress messages.
 require('fidget').setup({})
 
