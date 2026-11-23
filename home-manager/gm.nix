@@ -30,10 +30,10 @@
     # #
     ++ (lib.optionals isLinux [
       ./modules/cosmic.nix
+      { custom.cosmic.screen = "HDMI-A-1"; }
       # #
     ]);
 
-    custom.cosmic.screen = "HDMI-A-1";
     custom.git.signing = {
       enable = true;
     };
@@ -64,9 +64,9 @@
         kind
         kubernetes-helm
 
-        gh
         pre-commit
         jsonnet-bundler
+        tanka
         yq-go
       ]
       ++ (lib.optionals isDarwin [

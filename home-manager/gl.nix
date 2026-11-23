@@ -62,9 +62,9 @@
         kind
         kubernetes-helm
 
-        gh
         pre-commit
         jsonnet-bundler
+        tanka
         yq-go
       ]
       ++ (lib.optionals isDarwin [

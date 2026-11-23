@@ -133,7 +133,7 @@ jjwn() {
 
 # `jjwf` stops tracking a jj workspace, run from the primary workspace
 jjwf() {
-	if [[ -z "${1}" ]]; then
+	if [[ -z "${1}" || "${1}" == */* || "${1}" == . || "${1}" == .. ]]; then
 		echo "usage: jjwf <name>"
 		return 2
 	fi
@@ -148,8 +148,7 @@ jjwf() {
 	esac
 
 	jj workspace forget "${1}" || return 1
-	echo "forgotten, remove the directory yourself:"
-	echo "  rm -rf $(dirname "${root}")/$(basename "${root}").ws/${1}"
+	rm -rI "${root}.ws/${1:?}"/
 }
 
 kdiff() {
