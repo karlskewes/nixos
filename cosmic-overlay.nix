@@ -53,10 +53,10 @@
     cosmic-comp =
       (mkCosmicOverride {
         repo = "cosmic-comp";
-        rev = "9909535000e95887cb2d9f5428dc9a7f71c49412"; # nix-flake-workspace-pinning
-        srcHash = "sha256-1HprevRVGbVcdh+GJxinJYXrcShs7g5VCoiGCNzWcZk=";
-        depsHash = "sha256-xTKboIX/PICoog8xmX7234SduNsO4Vn3m+bwrOymT9w=";
-        version = "1.11.0-nix-flake-workspace-pinning";
+        rev = "9d1924271cdc3e879633c1626b58b32e07387176"; # nix-flake-workspace-pinning
+        srcHash = "sha256-VhckAYJbhkrYDxv5MiN+qnT8Hr0nsfTVm2AGNQ+kga4=";
+        depsHash = "sha256-ZS/asnGoLHU6CtU12smDTs9TrFVR/KO7B9QmBVUKGh4=";
+        version = "1.12.0-nix-flake-workspace-pinning";
       }).overrideAttrs
         (old: {
           env = old.env // {
@@ -67,10 +67,10 @@
     cosmic-settings-daemon =
       (mkCosmicOverride {
         repo = "cosmic-settings-daemon";
-        rev = "af933080654333e60e35426215c42de2b4145530"; # workspace-pinning
-        srcHash = "sha256-vwjgZ4RZT0hn9UZHvXxdf9o8JlX5PR7jzdGshBIMqj4=";
-        depsHash = "sha256-19GGcZmxq/Yp0A6wnR6Y4zKwZ9EiQBj1i5+D9lDAFz8=";
-        version = "1.11.0-workspace-pinning";
+        rev = "d6e9ac57df4566acae1bd4648991a982a0c620e9"; # workspace-pinning
+        srcHash = "sha256-JzBAH+5k7bX6tgLSJxYm0UlFRAukvrNReFVpI1bZxw8=";
+        depsHash = "sha256-RGrUAP1f5nOBAa67qZF+OPBFJOCHGJB5dFhNYcE7QFY=";
+        version = "1.12.0-workspace-pinning";
       }).overrideAttrs
         # required until pull updated nixpkgs with extra config.
         (
