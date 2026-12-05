@@ -19,6 +19,36 @@ let
     };
     cargoHash = "sha256-k7ZZQBsa72jlHSunFrg8wQsmJ/ICJK94/NVK9DQr12A=";
   };
+
+  # The Go linux/arm64 race detector accepts only a 48-bit VMA. Asahi kernels
+  # (16K pages, VA_BITS_52) give a 47-bit VMA, so `go test -race` stops at start.
+  # LLVM 2930d9f accepts 47 bits: https://github.com/llvm/llvm-project/pull/220040
+  # Remove when Go ships this LLVM fix: https://github.com/golang/go/issues/81638
+  goRaceSyso = pkgs.stdenv.mkDerivation {
+    pname = "go-race-syso";
+    version = "0-unstable-2026-09-03";
+    src = pkgs.fetchFromGitHub {
+      owner = "llvm";
+      repo = "llvm-project";
+      rev = "2930d9f4295571c01469741d8dc18ea0c4fd7ab5";
+      sparseCheckout = [ "compiler-rt" ];
+      hash = "sha256-iKyCXHqNQNoJdZkwPh6+mINaoKlXeFH6jvSvo9yNV7k=";
+    };
+    sourceRoot = "source/compiler-rt/lib/tsan/go";
+    # flags from golang.org/x/build/cmd/racebuild for linux/arm64. racebuild adds no hardening.
+    hardeningDisable = [ "all" ];
+    buildPhase = ''
+      CC=gcc EXTRA_CFLAGS=-mno-outline-atomics bash buildgo.sh
+    '';
+    installPhase = ''
+      install -Dm644 -t $out race_linux_arm64.syso
+    '';
+  };
+  goRace = pkgs.go_1_27.overrideAttrs (old: {
+    postPatch = (old.postPatch or "") + ''
+      cp ${goRaceSyso}/race_linux_arm64.syso src/runtime/race/
+    '';
+  });
 in
 {
   home.packages =
@@ -146,9 +176,13 @@ in
 
   programs.go = {
     enable = true;
-    package = lib.mkDefault pkgs.go_1_27;
+    package = lib.mkDefault (
+      if isLinux && pkgs.stdenv.hostPlatform.isAarch64 then goRace else pkgs.go_1_27
+    );
     # export GOPRIVATE=github.com/karlskewes/*
     env.GOPRIVATE = [ "github.com/karlskewes/*" ];
+    # use the Go from Nix. Never download the toolchain that a go.mod asks for.
+    env.GOTOOLCHAIN = "local";
   };
 
   # Tell rust to use kache, defaults 50GB in ~/.cache/kache
