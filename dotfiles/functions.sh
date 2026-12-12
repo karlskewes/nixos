@@ -114,7 +114,7 @@ jjwn() {
 	fi
 
 	local root
-	root=$(jj workspace root) || return 1
+	root=$(jj workspace root --name default) || return 1
 
 	local rev="${2:-trunk()}"
 
@@ -127,7 +127,7 @@ jjwn() {
 	fi
 
 	mkdir -p "$(dirname "${dest}")" || return 1
-	jj workspace add --name "${1}" -r "${rev}" "${dest}" || return 1
+	jj -R "${root}" workspace add --name "${1}" -r "${rev}" "${dest}" || return 1
 	cd "${dest}" || echo "*** FAILED to change directory to: ${dest} ***"
 }
 
