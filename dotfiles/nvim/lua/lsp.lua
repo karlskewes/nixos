@@ -171,7 +171,15 @@ vim.lsp.enable('lua_ls')
 -- rustup finds the toolchain from cwd, so both commands run in the crate root.
 -- rustaceanvim calls cmd() for auto_attach, so rustup runs in the returned function only.
 vim.g.rustaceanvim = {
+  -- autoload builds every debuggable target after each LSP attach.
+  -- <leader>ds builds only the target at the cursor.
+  dap = { autoload_configurations = false },
   server = {
+    on_attach = function(_, bufnr)
+      vim.keymap.set('n', '<leader>ds', function()
+        vim.cmd.RustLsp('debug')
+      end, { buffer = bufnr, desc = '[S]tart Rust target at cursor' })
+    end,
     cmd = function()
       return function(dispatchers, config)
         local opts = { cwd = config.root_dir }
