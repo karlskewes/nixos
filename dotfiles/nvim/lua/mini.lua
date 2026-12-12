@@ -1,11 +1,58 @@
 -- useful for CSV's and tables, visual select -> ga, -> :set nowrap
 require('mini.align').setup()
 
+-- diff_base is the jj revision that mini.diff compares buffers against. Set it
+-- with :DiffBase. When it is nil, mini.diff uses the Git index.
+local diff_base = 'trunk()'
+
+-- jj_source sets the reference text to the buffer file at diff_base. A file
+-- that does not exist at diff_base gets empty reference text. When attach
+-- fails, mini.diff uses the next source. vim.b.minidiff_jj_base holds the
+-- revision of the reference text, or nil when the jj source is not in use.
+local jj_source = {
+  name = 'jj',
+  attach = function(buf_id)
+    vim.b[buf_id].minidiff_jj_base = nil
+    local path = vim.api.nvim_buf_get_name(buf_id)
+    if diff_base == nil or vim.fn.filereadable(path) == 0 then
+      return false
+    end
+    local fileset = 'file:"' .. vim.fs.basename(path):gsub('[\\"]', '\\%0') .. '"'
+    local res = vim
+      .system(
+        { 'jj', 'file', 'show', '--ignore-working-copy', '-r', diff_base, '--', fileset },
+        { cwd = vim.fs.dirname(path), text = true }
+      )
+      :wait()
+    if res.code == 0 then
+      MiniDiff.set_ref_text(buf_id, res.stdout)
+    elseif res.stderr:find('No such path', 1, true) then
+      MiniDiff.set_ref_text(buf_id, '')
+    else
+      return false
+    end
+    vim.b[buf_id].minidiff_jj_base = diff_base
+  end,
+}
+
 require('mini.diff').setup({
+  source = { jj_source, require('mini.diff').gen_source.git() },
   view = {
     style = 'sign',
     signs = { add = '+', change = '~', delete = '-' },
   },
+})
+-- jj commands in other terminals can move diff_base, so read the base text
+-- again when nvim gets focus.
+vim.api.nvim_create_autocmd('FocusGained', {
+  desc = 'Refresh mini.diff jj base text',
+  callback = function()
+    for _, buf_id in ipairs(vim.api.nvim_list_bufs()) do
+      if (vim.b[buf_id].minidiff_summary or {}).source_name == 'jj' then
+        jj_source.attach(buf_id)
+      end
+    end
+  end,
 })
 
 -- :Git commands.
@@ -32,6 +79,126 @@ vim.keymap.set(
 )
 vim.keymap.set('n', '<leader>gr', '<CMD>Git reset %<CR>', { desc = '[G]it [r]eset buffer' })
 vim.keymap.set('n', '<leader>gs', '<CMD>Git status<CR>', { desc = '[G]it [s]tatus' })
+-- :DiffBase {rev} compares buffers against jj revision {rev}, for example
+-- trunk() or main@origin. :DiffBase without {rev} uses the Git index.
+vim.api.nvim_create_user_command('DiffBase', function(opts)
+  if opts.args ~= '' then
+    local res = vim
+      .system({ 'jj', 'file', 'show', '--ignore-working-copy', '-r', opts.args, '--', 'none()' })
+      :wait()
+    if res.code ~= 0 then
+      return vim.notify(res.stderr, vim.log.levels.ERROR)
+    end
+  end
+  diff_base = opts.args ~= '' and opts.args or nil
+  for _, buf_id in ipairs(vim.api.nvim_list_bufs()) do
+    if MiniDiff.get_buf_data(buf_id) ~= nil then
+      MiniDiff.disable(buf_id)
+      MiniDiff.enable(buf_id)
+    end
+  end
+  vim.notify('Diff base: ' .. (diff_base or 'Git index'))
+end, { nargs = '?', desc = 'Set mini.diff jj base revision' })
+vim.keymap.set('n', '<leader>gb', function()
+  vim.cmd('DiffBase ' .. (diff_base == nil and 'trunk()' or ''))
+end, { desc = '[G]it diff [b]ase toggle trunk()' })
+-- base_win_of returns the <leader>gv base window of window win, or nil.
+local function base_win_of(win)
+  local base_win = vim.w[win].minidiff_base_win
+  if
+    base_win
+    and vim.api.nvim_win_is_valid(base_win)
+    and vim.b[vim.api.nvim_win_get_buf(base_win)].minidiff_base
+  then
+    return base_win
+  end
+end
+-- show_base puts the mini.diff reference text of the buffer in window win into
+-- base_win, and turns on diff mode in both windows. The Git source sets the
+-- reference text asynchronously, so show_base waits up to 500 ms for it. When
+-- the buffer has no reference text, show_base closes base_win.
+local function show_base(win, base_win)
+  local buf_id = vim.api.nvim_win_get_buf(win)
+  local ref_text
+  vim.wait(500, function()
+    ref_text = (MiniDiff.get_buf_data(buf_id) or {}).ref_text
+    return ref_text ~= nil
+  end)
+  if ref_text == nil then
+    vim.api.nvim_win_close(base_win, true)
+    return vim.notify('No mini.diff reference text', vim.log.levels.WARN)
+  end
+  local base_buf = vim.api.nvim_win_get_buf(base_win)
+  local lines = vim.split(ref_text:sub(1, -2), '\n', { plain = true })
+  vim.api.nvim_buf_set_lines(base_buf, 0, -1, false, lines)
+  vim.bo[base_buf].filetype = vim.bo[buf_id].filetype
+  -- Name the base buffer <base>:<path>, for example trunk():src/main.rs. When
+  -- another base buffer has that name, add the buffer number.
+  local name = (vim.b[buf_id].minidiff_jj_base or 'index')
+    .. ':'
+    .. vim.fn.fnamemodify(vim.api.nvim_buf_get_name(buf_id), ':.')
+  if not pcall(vim.api.nvim_buf_set_name, base_buf, name) then
+    vim.api.nvim_buf_set_name(base_buf, name .. ' #' .. base_buf)
+  end
+  -- A hidden buffer stays in the diff after ]q. diffoff! removes it.
+  vim.api.nvim_win_call(win, function()
+    vim.cmd('diffoff!')
+  end)
+  for _, w in ipairs({ base_win, win }) do
+    vim.api.nvim_win_call(w, function()
+      vim.cmd('diffthis')
+    end)
+  end
+end
+-- show the mini.diff reference text and the buffer side by side in diff mode.
+-- When the window already has a base window, show the base text in it again.
+vim.keymap.set('n', '<leader>gv', function()
+  if (MiniDiff.get_buf_data(0) or {}).ref_text == nil then
+    return vim.notify('No mini.diff reference text', vim.log.levels.WARN)
+  end
+  local win = vim.api.nvim_get_current_win()
+  if base_win_of(win) == nil then
+    vim.cmd('leftabove vnew')
+    vim.bo.buftype, vim.bo.bufhidden = 'nofile', 'wipe'
+    vim.b.minidiff_base = true
+    vim.w[win].minidiff_base_win = vim.api.nvim_get_current_win()
+    vim.cmd('wincmd p')
+  end
+  show_base(win, base_win_of(win))
+end, { desc = '[G]it [v]ertical diff against base' })
+-- when another buffer opens in a window that has a base window, for example
+-- with ]q, show the base text of that buffer. The window keeps diff mode for
+-- each buffer that it showed, so after the base window closes, turn diff mode
+-- off.
+vim.api.nvim_create_autocmd('BufWinEnter', {
+  desc = 'Show mini.diff base text of the new buffer',
+  callback = function()
+    local win = vim.api.nvim_get_current_win()
+    local base_win = base_win_of(win)
+    if base_win then
+      vim.schedule(function()
+        show_base(win, base_win)
+      end)
+    elseif vim.w[win].minidiff_base_win and vim.wo[win].diff then
+      vim.cmd('diffoff')
+    end
+  end,
+})
+-- put the files that changed since diff_base in the quickfix list. When
+-- diff_base is nil, the list uses @-.
+vim.keymap.set('n', '<leader>gq', function()
+  local base = diff_base or '@-'
+  local res = vim.system({ 'jj', 'diff', '--name-only', '--from', base }, { text = true }):wait()
+  if res.code ~= 0 then
+    return vim.notify(res.stderr, vim.log.levels.ERROR)
+  end
+  local paths = vim.split(res.stdout, '\n', { trimempty = true })
+  local items = vim.tbl_map(function(path)
+    return { filename = path }
+  end, paths)
+  vim.fn.setqflist({}, ' ', { title = 'jj diff --from ' .. base, items = items })
+  vim.cmd('copen')
+end, { desc = '[G]it changed files to [q]uickfix' })
 
 require('mini.icons').setup()
 require('mini.indentscope').setup({
@@ -261,7 +428,7 @@ vim.keymap.set('n', '<leader><space>', '<Cmd>Pick buffers<CR>', { desc = '[ ] Pi
 vim.keymap.set('n', '<leader>sb', '<Cmd>Pick buffers<CR>', { desc = '[S]earch [B]uffers' })
 vim.keymap.set('n', '<leader>sd', '<Cmd>Pick diagnostic<CR>', { desc = '[S]earch [D]iagnostics' })
 vim.keymap.set('n', '<leader>sF', '<Cmd>Pick files<CR>', { desc = '[S]earch [F]iles' })
--- jj workspaces other than the primary have .jj but no .git.
+-- jj workspaces without a Git worktree have .jj but no .git.
 vim.keymap.set('n', '<leader>sf', function()
   local picker = require('mini.pick')
   if not vim.fs.root(0, '.git') and vim.fs.root(0, '.jj') then
