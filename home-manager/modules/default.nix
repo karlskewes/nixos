@@ -269,8 +269,9 @@
             ""
           ];
 
-          # fetch origin or upstream PR and jj new of it.
-          # Does not support pushing to branch.
+          # fetch GitHub origin or upstream PR and jj new of it.
+          # Does not track remote branch due to different names (branch vs bookmark).
+          # Does not support pushing to branch due to different names.
           # See: https://github.com/jj-vcs/jj/discussions/5388
           gfopr = [
             "util"
@@ -285,6 +286,7 @@
             ''
             ""
           ];
+          # --force enables re-running and pulling freshest upstream PR
           gfuppr = [
             "util"
             "exec"
@@ -293,7 +295,7 @@
             "-c"
             ''
               set -euo pipefail
-              git fetch upstream pull/"$1"/head:pr-"$1"
+              git fetch --force upstream pull/"$1"/head:pr-"$1"
               jj new pr-"$1"
             ''
             ""
@@ -331,6 +333,20 @@
               jj log -r "::($rev)" -- "$@"
             ''
             ""
+          ];
+
+          # files changed, with line counts: `jj ds` in the current change,
+          # `jj dst` since trunk.
+          # optional paths after "--", e.g: `jj dst -- dotfiles/`
+          ds = [
+            "diff"
+            "--stat"
+          ];
+          dst = [
+            "diff"
+            "--from"
+            "trunk()"
+            "--stat"
           ];
 
           # rebasing - e.g: `git rebase main`, can run on feature branch/bookmark.
