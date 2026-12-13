@@ -16,6 +16,8 @@
 
   boot.initrd.luks.devices."crypted".device =
     "/dev/disk/by-uuid/7c852f32-28bf-4f33-b09e-dd8191fac130";
+  boot.initrd.luks.devices."crypted2".device =
+    "/dev/disk/by-uuid/04e2cd58-5ded-452c-a312-162dcca95617";
 
   fileSystems."/" = {
     device = "/dev/mapper/crypted";
@@ -64,16 +66,13 @@
     ];
   };
 
-  fileSystems."/swap" = {
-    device = "/dev/mapper/crypted";
-    fsType = "btrfs";
-    options = [ "subvol=swap" ];
-  };
-
   swapDevices = [
     {
-      device = "/swap/swapfile";
-      size = 48 * 1024; # unit MiB
+      device = "/dev/disk/by-partuuid/32446ebf-73d1-4dfa-8df8-b7340206c6ca";
+      randomEncryption = {
+        enable = true;
+        keySize = 512;
+      };
     }
   ];
 

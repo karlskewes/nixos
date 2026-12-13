@@ -18,6 +18,7 @@
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = false;
   boot.initrd.luks.devices."crypted".allowDiscards = true; # SSD TRIM
+  boot.initrd.luks.devices."crypted2".allowDiscards = true; # SSD TRIM
   boot.initrd.kernelModules = [
     "cryptd"
     "dm-snapshot"

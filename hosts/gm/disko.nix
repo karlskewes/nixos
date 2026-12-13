@@ -29,8 +29,33 @@ in
               uuid = "ec531500-04e8-4e3c-969d-f6f106b4e653";
             };
 
-            NixOSContainer = {
+            swap = {
               priority = 3;
+              size = "48G";
+              type = "8200";
+              uuid = "32446ebf-73d1-4dfa-8df8-b7340206c6ca";
+              content = {
+                type = "swap";
+                randomEncryption = {
+                  enable = true;
+                  keySize = 512;
+                };
+              };
+            };
+
+            luks2 = {
+              priority = 4;
+              size = "47324184K";
+              uuid = "c8037c40-7892-4d44-8ad7-f6ce132cfaac";
+              content = {
+                type = "luks";
+                name = "crypted2";
+                extraFormatArgs = [ "--pbkdf argon2id" ];
+              };
+            };
+
+            NixOSContainer = {
+              priority = 5;
               type = "AF0A";
               uuid = "0113ae75-de9c-4165-95db-f2c8a297c2d6";
             };
@@ -38,7 +63,7 @@ in
             ESP = {
               # ls /dev/disk/by-partuuid/
               uuid = "68ec9ab1-1413-45bb-9553-e14aca305696";
-              priority = 4;
+              priority = 6;
               # size = "1G";
               type = "EF00";
               content = {
@@ -50,7 +75,7 @@ in
 
             RecoveryOSContainer = {
               label = "RecoveryOSContainer";
-              priority = 5;
+              priority = 7;
               type = "AF0C";
               uuid = "fd9e528c-fe2d-49e9-afcd-c9cc9a0c65d2";
             };
@@ -70,7 +95,12 @@ in
                 extraFormatArgs = [ "--pbkdf argon2id" ];
                 content = {
                   type = "btrfs";
-                  extraArgs = [ "-f" ];
+                  extraArgs = [
+                    "-f"
+                    "-d single"
+                    "-m dup"
+                    "/dev/mapper/crypted2"
+                  ];
                   subvolumes = {
                     "/root" = {
                       mountpoint = "/";
@@ -92,10 +122,6 @@ in
                         "compress=zstd"
                         "noatime"
                       ];
-                    };
-                    "/swap" = {
-                      mountpoint = "/swap";
-                      swap.swapfile.size = "48G";
                     };
                   };
                 };
